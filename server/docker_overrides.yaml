@@ -1,0 +1,15 @@
+# Overrides applied last; point L1 at the besu service and pin DB paths to the mounted volume.
+
+l1_provider:
+  rpc_url: http://besu:8545
+  rpc_poll_interval: 250ms
+
+general:
+  rocks_db_path: /db/node1
+
+sequencer:
+  block_dump_path: /db/block_dumps
+
+prover_api:
+  proof_storage:
+    path: /db/fri_proofs/

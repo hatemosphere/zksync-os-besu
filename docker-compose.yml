@@ -1,0 +1,100 @@
+services:
+  besu:
+    image: hyperledger/besu:26.5.0
+    container_name: zko-besu
+    command:
+      - --genesis-file=/conf/genesis.json
+      - --data-path=/data
+      - --host-allowlist=*
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,DEBUG,TXPOOL
+      - --rpc-http-cors-origins=*
+      - --engine-rpc-enabled
+      - --engine-host-allowlist=*
+      - --engine-rpc-port=8551
+      - --engine-jwt-secret=/conf/jwt.hex
+      - --min-gas-price=0
+      - --p2p-enabled=false
+      - --logging=INFO
+    ports:
+      - "8545:8545"
+    volumes:
+      - ./generated/genesis.json:/conf/genesis.json:ro
+      - ./generated/jwt.hex:/conf/jwt.hex:ro
+      - besu-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8551' || exit 1"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  mock-cl:
+    image: python:3.12-slim
+    container_name: zko-mock-cl
+    depends_on:
+      besu:
+        condition: service_healthy
+    command:
+      - python3
+      - /scripts/mock-cl.py
+      - http://besu:8551
+      - http://besu:8545
+      - /conf/jwt.hex
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./generated/jwt.hex:/conf/jwt.hex:ro
+
+  anvil-replayer:
+    image: python:3.12-slim
+    container_name: zko-replayer
+    depends_on:
+      mock-cl:
+        condition: service_started
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        until python3 -c "import urllib.request,json,sys; \
+          r=urllib.request.urlopen(urllib.request.Request('http://besu:8545', \
+            data=b'{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_blockNumber\",\"params\":[]}', \
+            headers={'content-type':'application/json'})); \
+          d=json.loads(r.read()); sys.exit(0 if int(d['result'],16) >= 1 else 1)" 2>/dev/null; do sleep 1; done
+        exec python3 /scripts/replay-anvil.py http://besu:8545 /dump/l1-state.json.gz
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./l1-state.json.gz:/dump/l1-state.json.gz:ro
+    restart: "no"
+
+  zksync-os:
+    image: ghcr.io/matter-labs/zksync-os-server:latest
+    container_name: zko-server
+    depends_on:
+      besu:
+        condition: service_healthy
+      anvil-replayer:
+        condition: service_completed_successfully
+    command:
+      - --config=/cfg/local_dev.yaml
+      - --config=/cfg/chain.yaml
+      - --config=/cfg/docker_overrides.yaml
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      RUST_BACKTRACE: ${RUST_BACKTRACE:-0}
+    ports:
+      - "3050:3050"
+      - "3060:3060"
+      - "3124:3124"
+      - "3312:3312"
+    volumes:
+      - ./server/local_dev.yaml:/cfg/local_dev.yaml:ro
+      - ./server/chain.yaml:/cfg/chain.yaml:ro
+      - ./server/l2_genesis.json:/app/local-chains/v30.2/genesis.json:ro
+      - ./server/docker_overrides.yaml:/cfg/docker_overrides.yaml:ro
+      - zko-db:/db
+
+volumes:
+  besu-data:
+  zko-db:
