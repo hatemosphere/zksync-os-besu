@@ -69,7 +69,7 @@ services:
     restart: "no"
 
   zksync-os:
-    image: ghcr.io/matter-labs/zksync-os-server:latest
+    image: ghcr.io/matter-labs/zksync-os-server:f3f0108-1779388405736
     container_name: zko-server
     depends_on:
       besu:

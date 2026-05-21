@@ -4,7 +4,7 @@ Minimal docker-compose stack running [zksync-os-server](https://github.com/matte
 on a Hyperledger Besu L1, with no manual zkstack deployment and no real
 consensus client.
 
-Uses the prebuilt `ghcr.io/matter-labs/zksync-os-server:latest` image - no
+Uses the prebuilt `ghcr.io/matter-labs/zksync-os-server:f3f0108-1779388405736` image - no
 local Rust build required.
 
 ## Architecture
@@ -22,7 +22,7 @@ local Rust build required.
     |
     v
 +-------------+
-| zksync-os   |  ghcr.io/matter-labs/zksync-os-server:latest
+| zksync-os   |  ghcr.io/matter-labs/zksync-os-server:f3f0108-1779388405736
 +-------------+
 ```
 
@@ -140,5 +140,8 @@ Drops volumes (besu chain data + server DB), forcing a fresh replay on next
 
 This stack is a thin wrapper around
 [matter-labs/zksync-os-server](https://github.com/matter-labs/zksync-os-server).
-Server image is pulled from `ghcr.io/matter-labs/zksync-os-server:latest`
-(built by their CI on every `main` push).
+Server image is pinned to `ghcr.io/matter-labs/zksync-os-server:f3f0108-1779388405736`
+(built by upstream CI from
+[matter-labs/zksync-os-server@f3f0108](https://github.com/matter-labs/zksync-os-server/commit/f3f0108150ed846e8c2c588f3d501e1dcb6dce9b)).
+Tag format: `<7-char-sha>-<unix-ms-of-build>`. Bump in `docker-compose.yml`
+when chain configs in `server/` are refreshed from upstream.
